@@ -1,0 +1,1 @@
+place panorama pngs inside of here called panorama_0.png to panorama_5.png
