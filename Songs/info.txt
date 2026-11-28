@@ -1,0 +1,1 @@
+add your songs here and config them in root index.html
