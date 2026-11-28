@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>IanXEagler Launcher</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        mcBg: '#121418',
+                        mcSidebar: '#1a1d24',
+                        mcCard: '#222630',
+                        mcAccent: '#2D323E',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html, body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000;
+            color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        #panorama-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .mc-window {
+            background: rgba(18, 20, 24, 0.95);
+            border-right: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .content-panel {
+            background: rgba(15, 17, 21, 0.92);
+        }
+
+        .sidebar-item {
+            transition: background-color 0.15s ease, color 0.15s ease;
+            cursor: pointer;
+        }
+
+        .sidebar-item.active {
+            background-color: rgba(255, 255, 255, 0.08);
+            border-left: 4px solid #38bdf8;
+            color: #ffffff;
+        }
+
+        .sidebar-item:hover:not(.active) {
+            background-color: rgba(255, 255, 255, 0.04);
+            color: #e2e8f0;
+        }
+
+        .play-btn {
+            background: linear-gradient(180deg, #38a169 0%, #22543d 100%);
+            border-top: 2px solid #68d391;
+            box-shadow: 0 6px 20px rgba(56, 161, 105, 0.4);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+        }
+
+        .play-btn:hover {
+            background: linear-gradient(180deg, #48bb78 0%, #276749 100%);
+            transform: translateY(-2px);
+        }
+
+        .play-btn:active {
+            transform: translateY(1px);
+        }
+
+        @media (max-width: 767px) {
+            .mc-window {
+                border-right: none;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            }
+
+            .sidebar-item.active {
+                border-left: none;
+                border-bottom: 3px solid #38bdf8;
+            }
+        }
+    </style>
+</head>
+<body class="w-full h-full flex flex-col antialiased selection:bg-blue-600 selection:text-white">
+
+    <canvas id="panorama-canvas"></canvas>
+
+    <div class="relative z-10 w-full h-full flex flex-col overflow-hidden">
+        
+        <header class="w-full h-14 bg-mcSidebar border-b border-white/10 px-3 sm:px-6 flex items-center justify-between select-none shrink-0">
+            <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-blue-800 p-0.5 shadow-md flex items-center justify-center shrink-0">
+                    <img src="favicon.ico" alt="Logo" class="w-full h-full rounded-md object-cover" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'%23ffffff\'><path d=\'M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5\'/></svg>'">
+                </div>
+                <div class="flex items-center space-x-2 min-w-0">
+                    <span class="font-extrabold text-xs sm:text-sm tracking-wide text-white truncate">IanXEagler Launcher</span>
+                    <span class="text-[10px] bg-blue-500/20 text-blue-400 border border-blue-500/30 px-2 py-0.5 rounded-md font-bold shrink-0">v3.5</span>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2 sm:space-x-3 shrink-0">
+                <button type="button" id="music-toggle" class="px-3 sm:px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-white/10 text-xs font-semibold flex items-center space-x-2 transition-all cursor-pointer">
+                    <i id="music-visualizer" class="fa-solid fa-headphones text-cyan-400" style="opacity: 0.5;"></i>
+                    <span id="music-text" class="hidden sm:inline">Music: OFF</span>
+                </button>
+
+                <a href="https://github.com/NeverArchers" target="_blank" rel="noopener" class="px-3 sm:px-3.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-white border border-white/15 text-xs font-semibold flex items-center space-x-2 transition-all">
+                    <i class="fa-brands fa-github text-sm text-white"></i>
+                    <span class="hidden sm:inline">GitHub</span>
+                </a>
+            </div>
+        </header>
+
+        <div class="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
+            
+            <aside class="w-full md:w-72 mc-window flex flex-row md:flex-col justify-between p-2 md:p-4 select-none shrink-0">
+                <div class="w-full md:space-y-6">
+                    <nav class="flex flex-row md:flex-col gap-1.5 md:space-y-1.5 md:pt-2 w-full">
+                        <button type="button" onclick="switchTab('game-tab')" id="nav-game-tab" class="sidebar-item active flex-1 md:flex-none md:w-full px-2.5 py-2.5 md:px-3.5 md:py-3 rounded-xl text-[11px] md:text-xs font-semibold text-slate-300 flex items-center justify-center md:justify-start space-x-2 md:space-x-3">
+                            <i class="fa-solid fa-cube text-blue-400 text-sm"></i>
+                            <span>IanXEagler Client</span>
+                        </button>
+                        <button type="button" onclick="switchTab('server-tab')" id="nav-server-tab" class="sidebar-item flex-1 md:flex-none md:w-full px-2.5 py-2.5 md:px-3.5 md:py-3 rounded-xl text-[11px] md:text-xs font-semibold text-slate-300 flex items-center justify-center md:justify-start space-x-2 md:space-x-3">
+                            <i class="fa-solid fa-server text-indigo-400 text-sm"></i>
+                            <span>IanX Network</span>
+                        </button>
+                        <button type="button" onclick="switchTab('settings-tab')" id="nav-settings-tab" class="sidebar-item flex-1 md:flex-none md:w-full px-2.5 py-2.5 md:px-3.5 md:py-3 rounded-xl text-[11px] md:text-xs font-semibold text-slate-300 flex items-center justify-center md:justify-start space-x-2 md:space-x-3">
+                            <i class="fa-solid fa-gear text-slate-400 text-sm"></i>
+                            <span>Launcher Settings</span>
+                        </button>
+                    </nav>
+                </div>
+
+                <div class="hidden md:block"></div>
+            </aside>
+
+            <main class="flex-1 relative flex flex-col content-panel overflow-hidden min-h-0">
+                
+                <div id="game-tab" class="tab-content flex-1 flex flex-col justify-between p-4 sm:p-8 overflow-y-auto gap-4">
+                    
+                    <div class="w-full flex items-center justify-center py-2 sm:py-4 shrink-0 my-auto">
+                        <img src="banner.png" alt="IanXEagler Banner" class="max-h-36 sm:max-h-56 w-auto max-w-full object-contain select-none" style="image-rendering: pixelated;" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 300 80\'><rect width=\'300\' height=\'80\' fill=\'%231e293b\'/><text x=\'50%\' y=\'50%\' fill=\'%23ffffff\' font-size=\'16\' text-anchor=\'middle\' dominant-baseline=\'middle\'>Banner Missing</text></svg>'">
+                    </div>
+
+                    <div class="w-full p-4 sm:p-5 rounded-2xl bg-slate-900 border border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 shadow-2xl mt-auto shrink-0">
+                        
+                        <div class="space-y-1.5 w-full sm:w-auto">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Client Version</span>
+                            <div class="px-3.5 py-3 rounded-xl bg-slate-950/70 border border-white/10 text-xs font-bold text-cyan-300 flex items-center space-x-2">
+                                <i class="fa-solid fa-microchip text-cyan-400"></i>
+                                <span>IanXEagler 1.21.11 [WASM-GC]</span>
+                            </div>
+                        </div>
+
+                        <a id="main-play-btn" href="Play/" target="_blank" rel="noopener" class="play-btn w-full sm:w-80 py-3.5 px-8 rounded-xl font-extrabold text-base sm:text-lg text-white uppercase tracking-wider flex items-center justify-center space-x-3 cursor-pointer shadow-xl no-underline">
+                            <i class="fa-solid fa-play text-base"></i>
+                            <span>PLAY GAME</span>
+                        </a>
+                    </div>
+
+                </div>
+
+                <div id="server-tab" class="tab-content hidden flex-1 p-4 sm:p-8 space-y-6 overflow-y-auto">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
+                        <div>
+                            <h2 class="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-server text-indigo-400"></i>
+                                <span>IanX Network</span>
+                            </h2>
+                            <p class="text-xs text-slate-400 mt-1">Cross-platform Minecraft server network status and connection parameters.</p>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span id="server-ping-tag" class="hidden text-[11px] font-mono text-slate-400 bg-slate-900 border border-white/10 px-2.5 py-1 rounded-full font-bold">-- ms</span>
+                            <span id="server-status-badge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                                <span id="server-status-dot" class="w-2 h-2 rounded-full bg-amber-400 mr-2 animate-pulse"></span>
+                                <span id="server-status-text">CHECKING...</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div class="p-5 rounded-xl bg-slate-900 border border-white/10 space-y-3 shadow-lg">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                                    <i class="fa-brands fa-java text-amber-400"></i> Java Edition
+                                </h3>
+                                <span class="text-[10px] bg-slate-800 text-slate-300 border border-white/10 px-2.5 py-0.5 rounded font-mono">1.21.11 - 26.3</span>
+                            </div>
+                            <div class="p-3 bg-slate-950 rounded-lg border border-white/5 flex items-center justify-between">
+                                <span class="text-xs text-slate-400">Server Domain</span>
+                                <span class="font-mono text-xs text-emerald-300 font-bold select-all">ianx.net</span>
+                            </div>
+                        </div>
+
+                        <div class="p-5 rounded-xl bg-slate-900 border border-white/10 space-y-3 shadow-lg">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-globe text-cyan-400"></i> Eagler Web
+                                </h3>
+                                <span class="text-[10px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2.5 py-0.5 rounded font-mono">WebSocket</span>
+                            </div>
+                            <div class="p-3 bg-slate-950 rounded-lg border border-white/5 flex items-center justify-between">
+                                <span class="text-xs text-slate-400">WebSocket URL</span>
+                                <span class="font-mono text-xs text-cyan-300 font-bold select-all">wss://ianx.net</span>
+                            </div>
+                        </div>
+
+                        <div class="p-5 rounded-xl bg-slate-900 border border-white/10 space-y-3 shadow-lg">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-mobile-screen text-purple-400"></i> Bedrock Edition
+                                </h3>
+                                <span class="text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2.5 py-0.5 rounded font-mono">Port 19132</span>
+                            </div>
+                            <div class="p-3 bg-slate-950 rounded-lg border border-white/5 flex items-center justify-between">
+                                <span class="text-xs text-slate-400">Bedrock Host</span>
+                                <span class="font-mono text-xs text-purple-300 font-bold select-all">ianx.net</span>
+                            </div>
+                        </div>
+
+                        <div class="p-5 rounded-xl bg-slate-900 border border-white/10 space-y-3 shadow-lg">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-robot text-emerald-400"></i> Console FriendBot
+                                </h3>
+                                <span class="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded font-mono">Auto Join</span>
+                            </div>
+                            <div class="p-3 bg-slate-950 rounded-lg border border-white/5 flex items-center justify-between">
+                                <span class="text-xs text-slate-400">Gamertag</span>
+                                <span class="font-mono text-xs text-emerald-300 font-bold select-all">IanXNetwork</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="settings-tab" class="tab-content hidden flex-1 p-4 sm:p-8 space-y-6 overflow-y-auto">
+                    <div class="border-b border-white/10 pb-4">
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-gear text-slate-400"></i>
+                            <span>Launcher Configuration</span>
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-1">Manage how game windows open.</p>
+                    </div>
+
+                    <div class="space-y-4 max-w-2xl">
+                        <div class="p-4 rounded-xl bg-slate-900 border border-white/10 flex items-center justify-between gap-4 shadow-md">
+                            <div>
+                                <h4 class="font-bold text-xs text-white">Open in Window</h4>
+                                <p class="text-[11px] text-slate-400">Opens game instances in a popup window (1280x720) instead of a regular tab.</p>
+                            </div>
+                            <input type="checkbox" id="popup-mode-toggle" class="w-4 h-4 text-blue-600 rounded bg-slate-950 border-white/20 focus:ring-blue-500 cursor-pointer shrink-0">
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+
+        </div>
+     
+        <footer class="w-full h-10 bg-mcSidebar border-t border-white/10 px-3 sm:px-6 flex items-center justify-between text-[11px] text-slate-400 select-none shrink-0">
+            <p class="truncate">© 2026 IanXEagler Launcher / IanX Network</p>
+            <div class="flex items-center space-x-4 shrink-0">
+                <a href="https://Play3rdParty.ianx.net" target="_blank" class="hover:text-white transition-colors">IanX3rdParty</a>
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        const GAME_URL = "Play/";
+        const SERVER_URI = "wss://IanX.Net";
+        const PLAYLIST = [
+            "Songs/SorryBoutThat.mp3",
+            "Songs/RichMinion.mp3",
+            "Songs/Maze.mp3",
+            "Songs/mitski.mp3"
+        ];
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('panorama-canvas'), antialias: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        const image_src = [
+            'Panoramas/panorama_0.png',
+            'Panoramas/panorama_1.png',
+            'Panoramas/panorama_2.png',
+            'Panoramas/panorama_3.png',
+            'Panoramas/panorama_4.png',
+            'Panoramas/panorama_5.png',
+        ];
+
+        const loader = new THREE.TextureLoader();
+
+        function loadTex(url) {
+            const tex = loader.load(url);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.repeat.x = -1;
+            tex.magFilter = THREE.NearestFilter;
+            tex.minFilter = THREE.NearestFilter;
+            return tex;
+        }
+
+        const materials = [
+            new THREE.MeshBasicMaterial({ map: loadTex(image_src[3]), side: THREE.BackSide }),
+            new THREE.MeshBasicMaterial({ map: loadTex(image_src[1]), side: THREE.BackSide }),
+            new THREE.MeshBasicMaterial({ map: loadTex(image_src[4]), side: THREE.BackSide }),
+            new THREE.MeshBasicMaterial({ map: loadTex(image_src[5]), side: THREE.BackSide }),
+            new THREE.MeshBasicMaterial({ map: loadTex(image_src[0]), side: THREE.BackSide }),
+            new THREE.MeshBasicMaterial({ map: loadTex(image_src[2]), side: THREE.BackSide })
+        ];
+
+        const geometry = new THREE.BoxGeometry(10, 10, 10);
+        const cube = new THREE.Mesh(geometry, materials);
+        scene.add(cube);
+
+        let autoRotateAngle = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            autoRotateAngle += 0.0008;
+            cube.rotation.y = autoRotateAngle;
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+        });
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
+
+            document.getElementById(tabId).classList.remove('hidden');
+            document.getElementById('nav-' + tabId).classList.add('active');
+        }
+
+        const playBtn = document.getElementById('main-play-btn');
+        playBtn.setAttribute('href', GAME_URL);
+
+        const statusBadge = document.getElementById('server-status-badge');
+        const statusText = document.getElementById('server-status-text');
+        const statusDot = document.getElementById('server-status-dot');
+        const pingTag = document.getElementById('server-ping-tag');
+
+        function pingServer() {
+            const startTime = Date.now();
+            let socket;
+
+            try {
+                socket = new WebSocket(SERVER_URI);
+            } catch (err) {
+                setServerOffline();
+                return;
+            }
+
+            const timeout = setTimeout(() => {
+                if (socket.readyState !== WebSocket.CLOSED && socket.readyState !== WebSocket.CLOSING) {
+                    socket.close();
+                    setServerOffline();
+                }
+            }, 3500);
+
+            socket.onopen = function () {
+                clearTimeout(timeout);
+                const latency = Date.now() - startTime;
+                socket.close();
+
+                statusBadge.className = "inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
+                statusDot.className = "w-2 h-2 rounded-full bg-emerald-400 mr-2";
+                statusText.textContent = "ONLINE";
+                
+                pingTag.textContent = `${latency} ms`;
+                pingTag.className = "text-[11px] font-mono text-emerald-400 bg-emerald-950/40 border border-emerald-500/20 px-2.5 py-1 rounded-full font-bold";
+            };
+
+            socket.onerror = function () {
+                clearTimeout(timeout);
+                setServerOffline();
+            };
+        }
+
+        function setServerOffline() {
+            statusBadge.className = "inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30";
+            statusDot.className = "w-2 h-2 rounded-full bg-rose-400 mr-2";
+            statusText.textContent = "OFFLINE";
+            pingTag.className = "hidden";
+        }
+
+        pingServer();
+        setInterval(pingServer, 5000);
+
+        const popupToggle = document.getElementById('popup-mode-toggle');
+        
+        const savedPopupState = localStorage.getItem('ianx_popup_mode');
+        if (savedPopupState !== null) {
+            popupToggle.checked = (savedPopupState === 'true');
+        } else {
+            popupToggle.checked = true;
+            localStorage.setItem('ianx_popup_mode', 'true');
+        }
+
+        popupToggle.addEventListener('change', () => {
+            localStorage.setItem('ianx_popup_mode', popupToggle.checked);
+        });
+
+        let currentAudioIndex = 0;
+        const currentAudio = new Audio();
+        currentAudio.volume = 0.5;
+
+        const musicToggle = document.getElementById('music-toggle');
+        const musicText = document.getElementById('music-text');
+        const musicVisualizer = document.getElementById('music-visualizer');
+        let musicPlaying = false;
+
+        function playCurrentTrack() {
+            if (PLAYLIST.length === 0) return;
+            currentAudio.src = PLAYLIST[currentAudioIndex];
+            currentAudio.play().then(() => {
+                musicPlaying = true;
+                musicText.textContent = `Music: ON (${currentAudioIndex + 1}/${PLAYLIST.length})`;
+                musicVisualizer.style.opacity = '1';
+            }).catch(e => {
+                console.log("Audio playback prevented:", e);
+                musicPlaying = false;
+                musicText.textContent = 'Music: OFF';
+                musicVisualizer.style.opacity = '0.5';
+            });
+        }
+
+        currentAudio.addEventListener('ended', () => {
+            currentAudioIndex = (currentAudioIndex + 1) % PLAYLIST.length;
+            playCurrentTrack();
+        });
+
+        currentAudio.addEventListener('error', () => {
+            console.log("Audio track failed to load:", currentAudio.src);
+        });
+
+        musicToggle.addEventListener('click', () => {
+            if (!musicPlaying) {
+                playCurrentTrack();
+            } else {
+                currentAudio.pause();
+                musicPlaying = false;
+                musicText.textContent = 'Music: OFF';
+                musicVisualizer.style.opacity = '0.5';
+            }
+        });
+
+        playBtn.addEventListener('click', function(e) {
+            const isPopupEnabled = popupToggle ? popupToggle.checked : true;
+            
+            if (isPopupEnabled && window.innerWidth >= 768) {
+                e.preventDefault();
+                const width = 1280;
+                const height = 720;
+                const left = (window.screen.width - width) / 2;
+                const top = (window.screen.height - height) / 2;
+                
+                window.open(
+                    GAME_URL,
+                    '_blank',
+                    `width=${width},height=${height},top=${top},left=${left},resizable=yes,scrollbars=no,status=no,toolbar=no,menubar=no,location=no`
+                );
+            }
+        });
+    </script>
+</body>
+</html>
