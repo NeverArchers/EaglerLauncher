@@ -1,2 +1,2 @@
 place favicons here, favicon-16x16.png and favicon-32x32.png, apple-touch-icon.png, android-chrome-512x512.png and android-chrome-192x192.png, and also banner.png
-optionally add robots.txt
+change robots.txt to your needs!
